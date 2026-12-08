@@ -57,7 +57,7 @@ jobs:
         include:
           - { runner: ubuntu-24.04, platform: linux, target: AppImage, arch: x64 }
           - { runner: ubuntu-24.04, platform: win, target: nsis, arch: x64 }
-          - { runner: macos-26, platform: mac, target: dmg, arch: arm64 }
+          - { runner: macos-15, platform: mac, target: dmg, arch: arm64 }
     defaults:
       run:
         shell: bash
@@ -71,7 +71,7 @@ jobs:
           git sparse-checkout set --no-cone '/*' '!/.repos/'
           git checkout --detach FETCH_HEAD
       - name: Install Linux desktop build dependencies
-        if: matrix.platform == 'linux'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libsecret-1-dev pkg-config imagemagick
