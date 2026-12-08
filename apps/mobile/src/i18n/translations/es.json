@@ -13905,5 +13905,7 @@
   "ee904ce2d9eb12e8": "No se pudo cargar esta imagen.",
   "3b4425712658dc07": "Permite que T3 Code añada fotos en Ajustes.",
   "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
-  "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno."
+  "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno.",
+  "bc6d7c6f8a892c2c": "Ordenador",
+  "26936b12e98e2ea8": "Permite que los agentes usen apps en los ordenadores de los entornos seleccionados mediante Cua Driver. En macOS, concede Accesibilidad y Grabación de pantalla en cada host."
 }
