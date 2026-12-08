@@ -56,7 +56,7 @@ jobs:
       matrix:
         include:
           - { runner: ubuntu-24.04, platform: linux, target: AppImage, arch: x64 }
-          - { runner: windows-2025, platform: win, target: nsis, arch: x64 }
+          - { runner: ubuntu-24.04, platform: win, target: nsis, arch: x64 }
           - { runner: macos-26, platform: mac, target: dmg, arch: arm64 }
     defaults:
       run:
@@ -79,6 +79,17 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
+          targets: ${{ matrix.platform == 'win' && 'x86_64-pc-windows-msvc' || '' }}
+      - name: Install cargo-xwin
+        if: matrix.platform == 'win'
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-xwin@0.23.1
+      - name: Build the Windows resource monitor
+        if: matrix.platform == 'win'
+        run: |
+          cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
+          echo 'T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=true' >> "$GITHUB_ENV"
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
