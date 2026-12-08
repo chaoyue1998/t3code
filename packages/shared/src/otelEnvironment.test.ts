@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 
+import { DEFAULT_SIGNAL_EXPORT } from "./observability.ts";
 import * as OtelEnvironment from "./otelEnvironment.ts";
 
 const load = (env: Record<string, string>) =>
@@ -17,9 +18,9 @@ describe("OtelEnvironment", () => {
     { name: "spec true", env: { OTEL_SDK_DISABLED: "true" }, disabled: true, warnings: [SPEC_OFF] },
     { name: "t3 1", env: { T3CODE_OTEL_SDK_DISABLED: "1" }, disabled: true, warnings: [T3_OFF] },
     {
-      name: "t3 false overrides spec true",
+      name: "an explicit SDK enable cannot turn on export",
       env: { T3CODE_OTEL_SDK_DISABLED: "false", OTEL_SDK_DISABLED: "true" },
-      disabled: false,
+      disabled: true,
       warnings: [],
     },
   ])("$name", ({ env, disabled, warnings }) =>
@@ -244,7 +245,7 @@ describe("isRelayTracingEnabled", () => {
     );
   });
 
-  it.effect("product opt-out beats SDK enable without disabling user-configured tracing", () =>
+  it.effect("keeps the configured trace endpoint from being used even with the SDK enabled", () =>
     Effect.gen(function* () {
       const env = {
         T3CODE_TELEMETRY_ENABLED: "false",
@@ -255,15 +256,14 @@ describe("isRelayTracingEnabled", () => {
       assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env));
 
       const otel = yield* load(env);
-      assert.isFalse(otel.disabled);
-      assert.deepStrictEqual(
-        otel.traces,
-        OtelEnvironment.OtelSignal.Export({
-          url: env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
-          variable: "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-          protocol: "http/protobuf",
-          headers: undefined,
-        }),
+      assert.isTrue(otel.disabled);
+      assert.isUndefined(
+        OtelEnvironment.resolveSignalEndpoint(
+          otel,
+          "traces",
+          { url: undefined, export: DEFAULT_SIGNAL_EXPORT },
+          { settingsUrl: undefined, bootstrapUrl: undefined },
+        ),
       );
     }),
   );

@@ -308,7 +308,7 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
       );
     }
     return {
-      disabled,
+      disabled: !TELEMETRY_ENABLED || disabled,
       warnings,
       resourceAttributes: resource.value,
       traces: signals?.traces.signal ?? OtelSignal.Unset(),
@@ -317,10 +317,6 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
     };
   }),
   Effect.orDie,
-);
-
-export const loadForApplication = load.pipe(
-  Effect.map((otel) => (TELEMETRY_ENABLED ? otel : { ...otel, disabled: true })),
 );
 
 // Variables CI services set on their runners. `CI=false` or `CI=0` means not CI.

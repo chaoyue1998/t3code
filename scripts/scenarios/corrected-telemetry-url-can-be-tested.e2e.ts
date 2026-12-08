@@ -15,7 +15,7 @@ test(
       await t3.project("demo");
       const environment = await runPromise(environmentId(app.baseUrl ?? ""));
       await t3.open(`/settings/diagnostics?machine=${encodeURIComponent(environment)}`);
-      await browser.getByText("Top Span Names", { exact: true }).waitFor();
+      await browser.locator("body").getByText("Top Span Names", { exact: true }).waitFor();
       expect(await browser.locator("#telemetry-export").count()).toBe(0);
       return;
     }

@@ -384,7 +384,7 @@ const readPersistedObservabilitySettings: Effect.Effect<
 });
 
 const resolveOtlpEndpoints = Effect.gen(function* () {
-  const otel = yield* OtelEnvironment.loadForApplication;
+  const otel = yield* OtelEnvironment.load;
   if (otel.disabled) {
     return {
       traces: undefined,

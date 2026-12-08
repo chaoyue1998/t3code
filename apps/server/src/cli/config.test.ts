@@ -333,7 +333,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         ),
       );
 
-      expect(resolved).toMatchObject({
+      expect(resolved).toEqual({
         logLevel: "Debug",
         ...defaultObservabilityConfig,
         mode: "web",
@@ -397,7 +397,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         ),
       );
 
-      expect(resolved).toMatchObject({
+      expect(resolved).toEqual({
         logLevel: "Info",
         ...defaultObservabilityConfig,
         mode: "web",
