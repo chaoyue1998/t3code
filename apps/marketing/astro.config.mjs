@@ -2,6 +2,8 @@ import { defineConfig } from "astro/config";
 
 import { LOCALES } from "./src/i18n/locales.ts";
 
+process.env.ASTRO_TELEMETRY_DISABLED = "1";
+
 // Astro loads env with an empty prefix, and under `vp run` Vite+'s loadEnv then reports every
 // variable to the task cache. Any env difference (TERM, VP_RAW_SUBCOMMAND, an agent's session
 // vars) would rerun `astro check`. Without the runner client, loadEnv reads process.env directly;

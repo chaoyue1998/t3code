@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeReadlinePromises from "node:readline/promises";
 import { patchNativeCli } from "../src/nativeHook.js";
+import { encodeEnvelope } from "../vendor/vite-plus-remote-cache-cloudflare/src/cbor.ts";
 
 const home = NodeOS.homedir();
 const root = NodePath.resolve(import.meta.dirname, "../../..");
@@ -155,26 +156,18 @@ if (
     "Use an HTTPS cache endpoint without embedded credentials, query, or fragment (HTTP is only allowed on loopback).",
   );
 endpoint = url.href.replace(/\/$/, "");
-const response = await fetch(`${endpoint}/telemetry`, {
+const probeKey = NodeCrypto.randomBytes(32);
+const response = await fetch(`${endpoint}/fetch`, {
   method: "POST",
   headers: {
     Authorization: `Basic ${Buffer.from(`${name}:${token}`).toString("base64")}`,
-    "Content-Type": "application/json",
+    "Content-Type": "application/cbor",
   },
-  body: JSON.stringify({
-    id: NodeCrypto.randomBytes(32).toString("hex"),
-    recordedAt: Date.now(),
-    host: NodeOS.hostname(),
-    platform: NodeOS.platform(),
-    arch: NodeOS.arch(),
-    ci: false,
-    runId: "setup",
-    tasks: [],
-  }),
+  body: encodeEnvelope({ key: probeKey, secondary_key: probeKey }),
   signal: AbortSignal.timeout(10_000),
 });
 await response.body?.cancel();
-if (!response.ok)
+if (!response.ok && response.status !== 404)
   throw new Error(`Credential verification failed (${response.status}); nothing was installed.`);
 
 const candidates = [NodePath.join(root, "node_modules/vite-plus/dist/bin.js")];

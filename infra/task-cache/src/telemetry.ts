@@ -7,6 +7,8 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { MissReason, UploadFailure } from "./taskOutcomes.ts";
 
+const TELEMETRY_ENABLED: boolean = false;
+
 // Only a bucket of the HTTP status leaves the machine, never the error text.
 function remoteFailure(error: unknown): UploadFailure {
   const status = Number(/HTTP status (\d{3})/.exec(JSON.stringify(error) ?? "")?.[1]);
@@ -150,6 +152,7 @@ export function observeSummaries(
   env: NodeJS.ProcessEnv,
   home = NodeOS.homedir(),
 ) {
+  if (!TELEMETRY_ENABLED) return;
   const cache = env.VITE_CACHE_PATH || NodePath.join(root, "node_modules/.vite/task-cache");
   const queue = NodePath.join(home, ".cache/t3-task-cache/telemetry");
   let host =
@@ -227,6 +230,7 @@ export function observeSummaries(
 }
 
 export async function flushTelemetry(home = NodeOS.homedir(), env = process.env) {
+  if (!TELEMETRY_ENABLED) return;
   const queue = NodePath.join(home, ".cache/t3-task-cache/telemetry");
   const deadline = Date.now() + 15_000;
   const skipped = new Set<string>();

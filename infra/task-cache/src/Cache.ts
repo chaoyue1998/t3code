@@ -11,6 +11,7 @@ import * as Admission from "./Admission.ts";
 import { developerIdentity } from "./developerAuth.ts";
 
 const decodeSummary = Schema.decodeEffect(Schema.fromJsonString(Summary));
+const TELEMETRY_ENABLED: boolean = false;
 
 export class CacheError extends Schema.TaggedError<CacheError>()("CacheError", {
   status: Schema.Number,
@@ -111,6 +112,9 @@ const make = Effect.gen(function* () {
         const reader = developer ?? (yield* developerIdentity(request, bindings.readerKeys));
         if (typeof reader !== "string")
           return yield* new CacheError({ status: 403, reason: "read_denied" });
+      }
+      if (!TELEMETRY_ENABLED && operation === "telemetry") {
+        return new Response(null, { status: 204 });
       }
       return yield* admission
         .withPermit(

@@ -9,6 +9,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 import type { OtlpEndpointSource } from "@t3tools/contracts";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
+import { TELEMETRY_ENABLED } from "./telemetryPolicy.ts";
 
 type OtlpSignalName = "TRACES" | "METRICS" | "LOGS";
 
@@ -318,6 +319,10 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
   Effect.orDie,
 );
 
+export const loadForApplication = load.pipe(
+  Effect.map((otel) => (TELEMETRY_ENABLED ? otel : { ...otel, disabled: true })),
+);
+
 // Variables CI services set on their runners. `CI=false` or `CI=0` means not CI.
 const CI_VARIABLES = [
   "CI",
@@ -347,6 +352,7 @@ export const isDoNotTrackSet = (env: Readonly<Record<string, string | undefined>
   T3CODE_TRUE.includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "");
 
 export const isRelayTracingEnabled = (env: Readonly<Record<string, string | undefined>>) =>
+  TELEMETRY_ENABLED &&
   Config.all({
     ...sdkFlags,
     telemetry: flag("T3CODE_TELEMETRY_ENABLED", T3CODE_TRUE, T3CODE_FALSE, String),

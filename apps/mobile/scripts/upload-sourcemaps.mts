@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Usage: `ota <dist>` after `eas update --emit-metadata`, or `build` from eas-build-on-success.
 // Problems are warnings, never failures: an unreadable stack is not worth failing a release over.
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import {
   buildDsymUpload,
   buildSourceMapUpload,
@@ -19,6 +20,7 @@ const warn = (message: string) => {
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 async function main() {
+  if (!TELEMETRY_ENABLED) return;
   const [mode, distDir] = process.argv.slice(2);
   const credentials = parseCredentials(process.env.MOBILE_SOURCEMAPS_R2);
   if (!credentials) {

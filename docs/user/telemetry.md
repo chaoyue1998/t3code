@@ -1,5 +1,9 @@
 # Product usage data and diagnostics
 
+Builds from this branch disable telemetry, including product analytics, agent feedback delivery,
+connection traces, crash reports, and OTLP exports. Local diagnostics remain available. The
+configuration below describes upstream builds.
+
 T3 Code sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events

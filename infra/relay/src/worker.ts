@@ -18,10 +18,12 @@ import * as Etag from "effect/http/Etag";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar";
 
 import { RelayApi } from "@t3tools/contracts/relay";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 
 import {
   RELAY_HTTP_ROUTER_CONFIG,
@@ -518,7 +520,17 @@ export const layer = Api.make(
         Layer.provide(HookForwarder.layer),
         Layer.provide(layerHookRateLimiter),
       ),
-      MobileTelemetry.layerApi.pipe(Layer.provide(layerMobileTelemetry)),
+      MobileTelemetry.layerApi.pipe(
+        Layer.provide(
+          TELEMETRY_ENABLED
+            ? layerMobileTelemetry
+            : Layer.succeed(MobileTelemetry.MobileTelemetry, {
+                handle: Effect.fn("MobileTelemetry.handleDisabled")(() =>
+                  Effect.succeed(HttpServerResponse.empty({ status: 204 })),
+                ),
+              }),
+        ),
+      ),
       AccountDeletion.layerApi,
     ).pipe(
       Layer.provideMerge(RelayHttpApi.layerClientAuth),
@@ -675,15 +687,17 @@ export const layer = Api.make(
           Alchemy.Telemetry.layer(Layer.succeed(HttpMiddleware.TracerDisabledWhen)(() => true)),
         ),
         Layer.provideMerge(
-          Layer.unwrap(
-            Effect.map(RelayObservability, (observability) =>
-              Axiom.Telemetry({
-                serviceName: "t3code-relay",
-                token: observability.workerIngestToken,
-                traces: observability.traces,
-              }),
-            ),
-          ),
+          TELEMETRY_ENABLED
+            ? Layer.unwrap(
+                Effect.map(RelayObservability, (observability) =>
+                  Axiom.Telemetry({
+                    serviceName: "t3code-relay",
+                    token: observability.workerIngestToken,
+                    traces: observability.traces,
+                  }),
+                ),
+              )
+            : Layer.empty,
         ),
       ),
     ),

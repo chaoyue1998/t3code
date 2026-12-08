@@ -1,13 +1,24 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- The test runs a loopback OTLP receiver.
 import * as NodeHttp from "node:http";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import { expect } from "e2e";
 
 import { environmentId, runPromise, test, WEB } from "./t3.ts";
 
 test(
-  "The corrected traces endpoint can be tested while the previous URL is still checking",
+  TELEMETRY_ENABLED
+    ? "The corrected traces endpoint can be tested while the previous URL is still checking"
+    : "Diagnostics hides telemetry export while telemetry is disabled",
   WEB,
   async ({ t3, app, browser }) => {
+    if (!TELEMETRY_ENABLED) {
+      await t3.project("demo");
+      const environment = await runPromise(environmentId(app.baseUrl ?? ""));
+      await t3.open(`/settings/diagnostics?machine=${encodeURIComponent(environment)}`);
+      await browser.getByText("Top Span Names", { exact: true }).waitFor();
+      expect(await browser.locator("#telemetry-export").count()).toBe(0);
+      return;
+    }
     const firstProbe = Promise.withResolvers<void>();
     let slowProbeClosed = false;
     const collector = NodeHttp.createServer((request, response) => {

@@ -1,3 +1,4 @@
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import Constants from "expo-constants";
 import { Observe } from "expo-observe";
 
@@ -5,7 +6,8 @@ import { Observe } from "expo-observe";
 const relayUrl: unknown = Constants.expoConfig?.extra?.relay?.url;
 const appVariant: unknown = Constants.expoConfig?.extra?.appVariant;
 
-export const crashReportingAvailable = typeof relayUrl === "string" && relayUrl.trim() !== "";
+export const crashReportingAvailable =
+  TELEMETRY_ENABLED && typeof relayUrl === "string" && relayUrl.trim() !== "";
 
 interface PromiseRejectionTracker {
   readonly enablePromiseRejectionTracker?: (options: {
@@ -15,7 +17,7 @@ interface PromiseRejectionTracker {
 }
 
 // React Native tracks unhandled rejections only in development, for LogBox; Observe has no hook.
-if (!__DEV__) {
+if (crashReportingAvailable && !__DEV__) {
   const hermes: PromiseRejectionTracker | undefined = Reflect.get(globalThis, "HermesInternal");
   hermes?.enablePromiseRejectionTracker?.({
     allRejections: true,
@@ -36,6 +38,7 @@ export async function setCrashReportsEnabled(enabled: boolean) {
   }
   Observe.configure({
     dispatchingEnabled,
+    errorHandlingEnabled: crashReportingAvailable,
     ...(typeof appVariant === "string" ? { environment: appVariant } : {}),
   });
 }
