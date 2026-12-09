@@ -9,10 +9,9 @@
 <p align="center">The open-source control plane for coding agents.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
+  <a href="https://github.com/chaoyue1998/t3code/releases"><strong>Download</strong></a> ·
+  <a href="#phone">iOS &amp; Android</a> ·
+  <a href="#command-line">Web</a> ·
   <a href="./docs/README.md">Docs</a> ·
   <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
 </p>
@@ -41,41 +40,27 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 ### Desktop app
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+Download the installer for your platform from [this fork's GitHub Releases](https://github.com/chaoyue1998/t3code/releases).
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+| Platform              | Installer             |
+| --------------------- | --------------------- |
+| macOS (Apple Silicon) | `.dmg`                |
+| Windows (x64)         | `.exe`                |
+| Linux (x64)           | `.AppImage` or `.deb` |
 
 ### Command line
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-irm https://t3.codes/install.ps1 | iex
-```
-
-To try it once without an install, run `npx t3@latest`.
+Look for a `t3-*` CLI archive for your platform in [this fork's GitHub Releases](https://github.com/chaoyue1998/t3code/releases). Extract it and run `./t3 serve` on Linux or macOS, or `.\t3.exe serve` in Windows PowerShell. Open the address printed by the server to use the web app.
 
 ### Phone
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+Download the mobile package from [this fork's GitHub Releases](https://github.com/chaoyue1998/t3code/releases). Android uses a signed `.apk` with the fork's signing key. iOS uses an unsigned `.ipa` that you sign before installing. Then follow [remote access](./docs/user/remote-access.md) to connect the app to your computer.
 
 ### Sign in to an agent
 
 T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+[Provider setup](./docs/user/install.md#providers) has the steps for each agent.
 
 ## "Wait, what are you selling me?"
 
