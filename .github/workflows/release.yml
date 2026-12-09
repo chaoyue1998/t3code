@@ -99,7 +99,11 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
           TARGET: ${{ matrix.target }}
           ARCH: ${{ matrix.arch }}
-        run: vp run dist:desktop:artifact --platform "$PLATFORM" --target "$TARGET" --arch "$ARCH" --verbose
+        run: |
+          if [[ "$PLATFORM" == mac ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          vp run dist:desktop:artifact --platform "$PLATFORM" --target "$TARGET" --arch "$ARCH" --verbose
 
   # Picks the commit every later job builds. Nightlies and tag pushes build the
   # triggering commit. Manual stable releases build the commit of the latest
