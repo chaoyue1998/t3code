@@ -274,7 +274,7 @@
     },
     "./telemetryPolicy": {
       "types": "./src/telemetryPolicy.ts",
-      "import": "./src/telemetryPolicy.ts"
+      "default": "./src/telemetryPolicy.ts"
     },
     "./relayAuth": {
       "types": "./src/relayAuth.ts",

@@ -116,6 +116,83 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  fork_mobile:
+    name: Fork mobile build (${{ matrix.platform }})
+    if: github.repository == 'chaoyue1998/t3code' && github.ref == 'refs/heads/disable-telemetry'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, runner: ubuntu-24.04 }
+          - { platform: ios, runner: xcode-27 }
+    env:
+      APP_VARIANT: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      EXPO_NO_TELEMETRY: "1"
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+      - name: Generate native project
+        run: vp exec expo prebuild --platform ${{ matrix.platform }} --no-install
+      - name: Set up Java
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build Android APK
+        if: matrix.platform == 'android'
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --max-workers=2 -x lintVitalAnalyzeRelease -x lintVitalRelease
+      - name: Sign and verify Android APK
+        if: matrix.platform == 'android'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk="$RUNNER_TEMP/T3-Code-Android.apk"
+          "$signer" sign --ks "$keystore" --ks-key-alias release --ks-pass env:KEYSTORE_PASSWORD --out "$apk" android/app/build/outputs/apk/release/app-release.apk
+          "$signer" verify --verbose --print-certs "$apk"
+      - name: Build unsigned iPhone IPA
+        if: matrix.platform == 'ios'
+        working-directory: apps/mobile/ios
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
+          pod install
+          xcodebuild -quiet -workspace T3Code.xcworkspace -scheme T3Code -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios-build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/T3Code.app"
+          test -s "$app/main.jsbundle"
+          mkdir "$RUNNER_TEMP/Payload"
+          mv "$app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          ditto -c -k --keepParent Payload T3-Code-iOS-unsigned.ipa
+      - name: Save mobile package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.platform }}
+          path: ${{ runner.temp }}/T3-Code-${{ matrix.platform == 'android' && 'Android.apk' || 'iOS-unsigned.ipa' }}
+          if-no-files-found: error
+          compression-level: 0
+
   # Picks the commit every later job builds. Nightlies and tag pushes build the
   # triggering commit. Manual stable releases build the commit of the latest
   # published nightly, so stable only ever ships a build that nightly users
