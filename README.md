@@ -4,7 +4,7 @@
   </a>
 </p>
 
-<h1 align="center">T3 Code · No Telemetry (Unofficial Fork)</h1>
+<h1 align="center">T3 Code · No Telemetry</h1>
 
 <p align="center">The open-source control plane for coding agents.</p>
 
