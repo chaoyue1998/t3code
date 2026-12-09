@@ -51,6 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      suffix: ${{ steps.version.outputs.suffix }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -63,7 +64,16 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
       - id: version
-        run: echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          base=$(node -p "require('./apps/desktop/package.json').version")
+          version=${REQUESTED_VERSION:-"$base-no-telemetry.$GITHUB_RUN_NUMBER"}
+          revision=${version#"$base-no-telemetry."}
+          [[ "$version" == "$base-no-telemetry.$revision" && "$revision" =~ ^(0|[1-9][0-9]*)$ ]]
+          node scripts/update-release-package-versions.ts "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "suffix=-no-telemetry.$revision" >> "$GITHUB_OUTPUT"
       - run: |
           vp run build:desktop:bundle
           manifest=apps/server/dist/client/.vite/manifest.json
@@ -114,7 +124,7 @@ jobs:
       rust_target: ${{ matrix.rust }}
       resource_key: ${{ matrix.resource }}
       verify_runner: ${{ matrix.platform == 'win' && 'windows-2025' || '' }}
-      cli_archive: ${{ matrix.platform == 'linux' }}
+      cli_archive: true
       version: ${{ needs.fork_bundle.outputs.version }}
       ref: ${{ github.sha }}
       release_channel: preview
@@ -126,6 +136,7 @@ jobs:
 
   fork_mobile:
     name: Fork mobile build (${{ matrix.platform }})
+    needs: fork_bundle
     if: github.repository == 'chaoyue1998/t3code' && github.ref == 'refs/heads/disable-telemetry'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -139,6 +150,7 @@ jobs:
       APP_VARIANT: production
       T3CODE_MOBILE_UPDATES_ENABLED: "0"
       EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_T3CODE_VERSION_SUFFIX: ${{ needs.fork_bundle.outputs.suffix }}
     defaults:
       run:
         shell: bash
@@ -200,6 +212,32 @@ jobs:
           path: ${{ runner.temp }}/T3-Code-${{ matrix.platform == 'android' && 'Android.apk' || 'iOS-unsigned.ipa' }}
           if-no-files-found: error
           compression-level: 0
+
+  fork_publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.channel == 'stable' && inputs.version != ''
+    needs: [fork_bundle, fork_desktop, fork_mobile]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.fork_bundle.outputs.version }}
+      SUFFIX: ${{ needs.fork_bundle.outputs.suffix }}
+    steps:
+      - name: Publish verified fork packages
+        run: |
+          gh run download "$GITHUB_RUN_ID" -p 'desktop-*' -p 'cli-*' -p 'installers-*'
+          mkdir release
+          cp cli-*/* release/
+          cp desktop-*/*.dmg desktop-*/*.exe desktop-*/*.deb desktop-*/*.AppImage release/
+          cp installers-android/*.apk "release/T3-Code-Android$SUFFIX.apk"
+          cp installers-ios/*.ipa "release/T3-Code-iOS-unsigned$SUFFIX.ipa"
+          cd release
+          sha256sum "t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-darwin-arm64.tar.gz" "t3-$VERSION-win32-x64.zip" > SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "T3 Code · $VERSION" --notes "Unofficial no-telemetry build. Android uses the fork signing key. The iOS IPA requires signing before installation." ./*
 
   # Picks the commit every later job builds. Nightlies and tag pushes build the
   # triggering commit. Manual stable releases build the commit of the latest

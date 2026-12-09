@@ -53,7 +53,9 @@ function AppSettingsSection() {
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
 
-  const version = Constants.expoConfig?.version ?? "0.0.0";
+  const appVersion =
+    Constants.expoConfig?.version ?? Application.nativeApplicationVersion ?? "0.0.0";
+  const version = appVersion + (process.env.EXPO_PUBLIC_T3CODE_VERSION_SUFFIX ?? "");
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
   const variant = (Constants.expoConfig?.extra?.appVariant as string | undefined) ?? "production";
   const variantLabel = variant === "production" ? "" : capitalize(variant);
