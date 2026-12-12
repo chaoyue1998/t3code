@@ -48,6 +48,8 @@ Download the installer for your platform from [this fork's GitHub Releases](http
 | Windows (x64)         | `.exe`                |
 | Linux (x64)           | `.AppImage` or `.deb` |
 
+If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+
 ### Command line
 
 Look for a `t3-*` CLI archive for your platform in [this fork's GitHub Releases](https://github.com/chaoyue1998/t3code/releases). Extract it and run `./t3 serve` on Linux or macOS, or `.\t3.exe serve` in Windows PowerShell. Open the address printed by the server to use the web app.
