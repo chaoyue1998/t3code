@@ -47,7 +47,7 @@ permissions:
 
 jobs:
   fork_bundle:
-    if: github.repository == 'chaoyue1998/t3code' && github.ref == 'refs/heads/disable-telemetry'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'chaoyue1998/t3code' && github.ref == 'refs/heads/disable-telemetry'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
