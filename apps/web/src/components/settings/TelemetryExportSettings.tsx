@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { OtlpEndpointCheckResult, OtlpSignal, ServerObservability } from "@t3tools/contracts";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import { useEffect, useEffectEvent, useState } from "react";
 import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -100,6 +101,7 @@ function endpointStatus(
 export function TelemetryExportSettings() {
   const gt = useGT();
   const { environment, scope } = useSettingsScope();
+  if (!TELEMETRY_ENABLED) return null;
   if (scope.kind !== "environment" || !environment) {
     return (
       <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">

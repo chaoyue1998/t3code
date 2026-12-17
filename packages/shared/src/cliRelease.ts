@@ -1,10 +1,15 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import {
+  FORK_RELEASE_REPOSITORY,
+  FORK_RELEASES_PAGE_URL,
+  isLegacyForkVersion,
+  type ReleaseRepository,
+  UPSTREAM_RELEASE_REPOSITORY,
+} from "./releaseSource.ts";
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "chaoyue1998/t3code";
-export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 
@@ -42,14 +47,7 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
-const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases/download`;
-
-export function cliReleaseDownloadBaseUrl(
-  version: string,
-  baseUrl: string | undefined = CLI_RELEASE_DEFAULT_BASE_URL,
-): string {
-  return `${(baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL).replace(/\/+$/, "")}/v${version}`;
-}
+export const CLI_RELEASE_DOWNLOAD_ROOT = `${FORK_RELEASES_PAGE_URL}/download`;
 
 /** `segments` added to `baseUrl`'s path, keeping its query, such as a signed mirror URL's token. */
 export function releaseAssetUrl(baseUrl: string, ...segments: ReadonlyArray<string>): string {
@@ -59,12 +57,8 @@ export function releaseAssetUrl(baseUrl: string, ...segments: ReadonlyArray<stri
 }
 
 /** A file of release `version`, from `baseUrl` laid out as GitHub's release downloads. */
-export function cliReleaseAssetUrl(
-  version: string,
-  fileName: string,
-  baseUrl: string | undefined = CLI_RELEASE_DEFAULT_BASE_URL,
-): string {
-  return releaseAssetUrl(baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL, `v${version}`, fileName);
+export function cliReleaseAssetUrl(version: string, fileName: string, baseUrl?: string): string {
+  return releaseAssetUrl(baseUrl?.trim() || CLI_RELEASE_DOWNLOAD_ROOT, `v${version}`, fileName);
 }
 
 export function parseChecksums(text: string): ReadonlyMap<string, string> {
@@ -103,10 +97,8 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+export function desktopDownloadPage(_channel: "latest" | "nightly"): string {
+  return FORK_RELEASES_PAGE_URL;
 }
 
 /**
@@ -137,9 +129,22 @@ export function acceptsTrackSwitchRelease(
   );
 }
 
+/** Both editions now use the same stable version numbers. Older forks identified themselves by suffix. */
+export function cliReleaseFeed(version: string, noTelemetryBuild = false) {
+  const legacyFork = isLegacyForkVersion(version);
+  const repository =
+    noTelemetryBuild || legacyFork ? FORK_RELEASE_REPOSITORY : UPSTREAM_RELEASE_REPOSITORY;
+  const page = `https://github.com/${repository}/releases`;
+  return { repository, legacyFork, latest: `${page}/latest`, atom: `${page}.atom` } as const;
+}
+
 /** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
-export function cliReleaseIndexPageUrl(page: number, pageSize = 100): string {
-  return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
+export function cliReleaseIndexPageUrl(
+  repository: ReleaseRepository,
+  page: number,
+  pageSize = 100,
+): string {
+  return `https://api.github.com/repos/${repository}/releases?per_page=${pageSize}&page=${page}`;
 }
 
 /** Draft assets are not publicly downloadable; include them only when authenticated. */
@@ -147,14 +152,20 @@ export function newestCliReleaseVersion(
   releases: ReadonlyArray<{
     readonly tag_name: string;
     readonly draft?: boolean | undefined;
+    readonly prerelease?: boolean | undefined;
   }>,
   channel: CliReleaseChannel,
-  options?: { readonly includeDrafts?: boolean },
+  options?: { readonly includeDrafts?: boolean; readonly legacyFork?: boolean },
 ): string | undefined {
   for (const release of releases) {
     if (release.draft && options?.includeDrafts !== true) continue;
     const version = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(release.tag_name)?.[1];
     if (version === undefined) continue;
+    if (options?.legacyFork) {
+      if (isLegacyForkVersion(version)) return version;
+      continue;
+    }
+    if (channel === "stable" && (release.prerelease || version.includes("-"))) continue;
     if (cliReleaseChannelOf(version) === channel) return version;
   }
   return undefined;

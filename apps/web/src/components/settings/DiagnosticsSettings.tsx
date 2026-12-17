@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
@@ -845,7 +844,6 @@ function DiagnosticsSettingsBody() {
   const [exportFormEnvironmentId, setExportFormEnvironmentId] =
     useState<typeof environmentId>(null);
   if (
-    TELEMETRY_ENABLED &&
     exportFormEnvironmentId !== environmentId &&
     canReadDiagnostics &&
     !isInitialLoading &&
@@ -1387,9 +1385,7 @@ function DiagnosticsSettingsBody() {
           <EmptyRows label={isInitialLoading ? gt`Loading span names...` : gt`No spans found.`} />
         )}
       </SettingsSection>
-      {TELEMETRY_ENABLED && exportFormEnvironmentId === environmentId && (
-        <TelemetryExportSettings />
-      )}
+      {exportFormEnvironmentId === environmentId && <TelemetryExportSettings />}
     </SettingsPageContainer>
   );
 }

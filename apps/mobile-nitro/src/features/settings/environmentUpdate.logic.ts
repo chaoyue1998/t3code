@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 export const Release = Schema.Struct({
   tag_name: Schema.String,
   draft: Schema.optionalKey(Schema.Boolean),
+  prerelease: Schema.optionalKey(Schema.Boolean),
 });
 type Release = typeof Release.Type;
 
@@ -20,8 +21,11 @@ export function releasesFromFeed(feed: string): ReadonlyArray<Release> {
 export function newerRelease(
   currentVersion: string,
   releases: ReadonlyArray<Release>,
+  legacyFork = false,
 ): string | null | undefined {
-  const version = newestCliReleaseVersion(releases, cliReleaseChannelOf(currentVersion));
+  const version = newestCliReleaseVersion(releases, cliReleaseChannelOf(currentVersion), {
+    legacyFork,
+  });
   if (version === undefined) return undefined;
   return compareSemverVersions(version, currentVersion) > 0 ? version : null;
 }

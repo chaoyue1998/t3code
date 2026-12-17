@@ -1,4 +1,5 @@
 import type { EnvironmentId, ManagedPolicySummary, ProviderDriverKind } from "@t3tools/contracts";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { mSource, msg } from "gt-react";
@@ -47,14 +48,18 @@ export function firstManagedDenial(
   return undefined;
 }
 
-/** What usage-data notices say when the policy turns product analytics off. */
+/** Shared by onboarding and the privacy notice in Settings. */
 export function managedTelemetryOffMessage(
   policy: ManagedPolicySummary | undefined,
   resolve: MessageResolver = mSource,
 ): string | undefined {
-  return policy?.limits?.telemetry === false
-    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
-    : undefined;
+  if (policy?.limits?.telemetry === false) {
+    return resolve(msg`${{ organization: policy.organization }} turned off product usage data.`);
+  }
+  if (!TELEMETRY_ENABLED) {
+    return resolve(msg`This build of T3 Code does not send product usage data.`);
+  }
+  return undefined;
 }
 
 export interface ManagedInstanceLocks {

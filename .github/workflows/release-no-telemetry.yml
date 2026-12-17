@@ -1,0 +1,238 @@
+name: Release no telemetry
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Build only (preview) or publish the latest release (stable)
+        required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - stable
+      version:
+        description: "Official stable version without the v prefix, e.g. 0.1.17"
+        required: true
+        type: string
+
+concurrency:
+  group: release-no-telemetry
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  fork_bundle:
+    if: github.repository == 'chaoyue1998/t3code' && github.ref == 'refs/heads/disable-telemetry'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        name: Verify upstream stable release and merged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          if [[ "$CHANNEL" == stable ]]; then
+            tag=$(gh api repos/pingdotgg/t3code/releases/latest --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+            [[ "$tag" == "v$VERSION" ]]
+            upstream=$(gh api "repos/pingdotgg/t3code/commits/$tag" --jq .sha)
+            merged=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...pingdotgg:main?per_page=1" --jq .merge_base_commit.sha)
+            if [[ ! "$upstream" =~ ^[0-9a-f]{40}$ || "$merged" != "$upstream" ]]; then
+              echo "::error::The merged upstream commit ($merged) must match $tag ($upstream)."
+              exit 1
+            fi
+            existing=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag")
+            [[ -z "$existing" ]] || { echo "::error::Fork tag $tag already exists."; exit 1; }
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+      - name: Apply the upstream tag version to the build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+      - run: |
+          vp run build:desktop:bundle
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then cp "$manifest" apps/server/dist/client/vite-manifest.release.json; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          if-no-files-found: error
+          retention-days: 1
+
+  fork_desktop:
+    needs: fork_bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux x64
+            platform: linux
+            arch: x64
+            target: AppImage
+            runner: ubuntu-24.04
+            rust: x86_64-unknown-linux-gnu
+            resource: linux-x64
+          - label: Windows x64
+            platform: win
+            arch: x64
+            target: nsis
+            runner: ubuntu-24.04
+            rust: x86_64-pc-windows-msvc
+            resource: win32-x64
+          - label: macOS arm64
+            platform: mac
+            arch: arm64
+            target: dmg
+            runner: xcode-27
+            rust: aarch64-apple-darwin
+            resource: darwin-arm64
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      label: ${{ matrix.label }}
+      platform: ${{ matrix.platform }}
+      arch: ${{ matrix.arch }}
+      target: ${{ matrix.target }}
+      runner: ${{ matrix.runner }}
+      rust_target: ${{ matrix.rust }}
+      resource_key: ${{ matrix.resource }}
+      verify_runner: ${{ matrix.platform == 'win' && 'windows-2025' || '' }}
+      cli_archive: true
+      version: ${{ needs.fork_bundle.outputs.version }}
+      ref: ${{ github.sha }}
+      release_channel: ${{ inputs.channel }}
+      relay_client_tracing: false
+      clerk_publishable_key: ""
+      clerk_jwt_template: ""
+      clerk_cli_oauth_client_id: ""
+      relay_url: ""
+
+  fork_mobile:
+    name: Fork mobile build (${{ matrix.platform }})
+    needs: fork_bundle
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, runner: ubuntu-24.04 }
+          - { platform: ios, runner: xcode-27 }
+    env:
+      APP_VARIANT: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      EXPO_NO_TELEMETRY: "1"
+      T3CODE_MOBILE_VERSION: ${{ needs.fork_bundle.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+      - name: Generate native project
+        run: vp exec expo prebuild --platform ${{ matrix.platform }} --no-install
+      - name: Set up Java
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build Android APK
+        if: matrix.platform == 'android'
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --max-workers=2 -x lintVitalAnalyzeRelease -x lintVitalRelease
+      - name: Sign and verify Android APK
+        if: matrix.platform == 'android'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk="$RUNNER_TEMP/T3-Code-Android.apk"
+          "$signer" sign --ks "$keystore" --ks-key-alias release --ks-pass env:KEYSTORE_PASSWORD --out "$apk" android/app/build/outputs/apk/release/app-release.apk
+          "$signer" verify --verbose --print-certs "$apk"
+      - name: Build unsigned iPhone IPA
+        if: matrix.platform == 'ios'
+        working-directory: apps/mobile/ios
+        run: |
+          export DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
+          pod install
+          xcodebuild -quiet -workspace T3Code.xcworkspace -scheme T3Code -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ios-build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/T3Code.app"
+          test -s "$app/main.jsbundle"
+          mkdir "$RUNNER_TEMP/Payload"
+          mv "$app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          ditto -c -k --keepParent Payload T3-Code-iOS-unsigned.ipa
+      - name: Save mobile package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.platform }}
+          path: ${{ runner.temp }}/T3-Code-${{ matrix.platform == 'android' && 'Android.apk' || 'iOS-unsigned.ipa' }}
+          if-no-files-found: error
+          compression-level: 0
+
+  fork_publish:
+    if: inputs.channel == 'stable' && inputs.version != ''
+    needs: [fork_bundle, fork_desktop, fork_mobile]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.fork_bundle.outputs.version }}
+    steps:
+      - name: Publish verified fork packages
+        run: |
+          gh run download "$GITHUB_RUN_ID" -p 'desktop-*' -p 'cli-*' -p 'installers-*'
+          mkdir release
+          cp cli-*/* release/
+          cp desktop-*/*.dmg desktop-*/*.exe desktop-*/*.deb desktop-*/*.AppImage desktop-mac-arm64/*.zip release/
+          cp desktop-mac-arm64/latest-mac.yml desktop-linux-x64/latest-linux.yml release/
+          # The shared build adds an architecture suffix for upstream's dual-arch merge.
+          cp desktop-win-x64/latest-win-x64.yml release/latest.yml
+          for file in desktop-*/*.blockmap; do
+            if [[ -f "$file" ]]; then cp "$file" release/; fi
+          done
+          cp installers-android/*.apk "release/T3-Code-Android-$VERSION.apk"
+          cp installers-ios/*.ipa "release/T3-Code-iOS-unsigned-$VERSION.ipa"
+          cd release
+          sha256sum "t3-$VERSION-linux-x64.tar.gz" "t3-$VERSION-darwin-arm64.tar.gz" "t3-$VERSION-win32-x64.zip" > SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest \
+            --title "T3 Code No Telemetry v$VERSION" --notes "Unofficial no-telemetry build of https://github.com/pingdotgg/t3code/releases/tag/v$VERSION. Android uses the fork signing key. The iOS IPA requires signing before installation." ./*

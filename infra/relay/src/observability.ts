@@ -5,9 +5,11 @@ import * as Alchemy from "alchemy";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Output from "alchemy/Output";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -129,6 +131,18 @@ export const RelayObservability = Effect.gen(function* () {
     analyticsToken,
   } as const;
 });
+
+export const layerWorkerTelemetry = TELEMETRY_ENABLED
+  ? Layer.unwrap(
+      Effect.map(RelayObservability, (observability) =>
+        Axiom.Telemetry({
+          serviceName: "t3code-relay",
+          token: observability.workerIngestToken,
+          traces: observability.traces,
+        }),
+      ),
+    )
+  : Layer.empty;
 
 const mobileSourceMapsBucketName = (stage: string) =>
   relayResourceNameForStage("t3-code-mobile-sourcemaps", stage);

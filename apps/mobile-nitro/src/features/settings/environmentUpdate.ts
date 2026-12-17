@@ -1,7 +1,8 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
 import {
-  CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,
+  cliReleaseFeed,
   cliReleaseIndexPageUrl,
 } from "@t3tools/shared/cliRelease";
 import * as Effect from "effect/Effect";
@@ -31,27 +32,32 @@ const get = (url: string, accept: string) =>
  * The RN app's release lookup: public release pages first, which avoid the anonymous API quota
  * shared by devices on one network, then the API index when the feed holds no release on the channel.
  */
-const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(function* (
-  currentVersion: string,
-) {
+const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(function* ({
+  serverVersion: currentVersion,
+  noTelemetryBuild,
+}: ExecutionEnvironmentDescriptor) {
+  const feed = cliReleaseFeed(currentVersion, noTelemetryBuild);
   const stable = cliReleaseChannelOf(currentVersion) === "stable";
-  const first = stable
-    ? [
-        yield* get(`${CLI_RELEASES_PAGE_URL}/latest`, "application/json").pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Release)),
-        ),
-      ]
-    : releasesFromFeed(
-        yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
-          Effect.flatMap((response) => response.text),
-        ),
-      );
-  let result = newerRelease(currentVersion, first);
-  for (let page = 1; result === undefined; page++) {
-    const releases = yield* get(cliReleaseIndexPageUrl(page), "application/vnd.github+json").pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Release))),
+  let result: string | null | undefined;
+  if (stable) {
+    const latest = get(feed.latest, "application/json").pipe(
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(Release)),
     );
-    result = newerRelease(currentVersion, releases);
+    const release = yield* feed.legacyFork
+      ? latest.pipe(Effect.orElseSucceed(() => undefined))
+      : latest;
+    if (release) result = newerRelease(currentVersion, [release]);
+  }
+  if (!stable || (feed.legacyFork && result === undefined)) {
+    const response = yield* get(feed.atom, "application/atom+xml");
+    result = newerRelease(currentVersion, releasesFromFeed(yield* response.text), feed.legacyFork);
+  }
+  for (let page = 1; result === undefined; page++) {
+    const releases = yield* get(
+      cliReleaseIndexPageUrl(feed.repository, page),
+      "application/vnd.github+json",
+    ).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Release))));
+    result = newerRelease(currentVersion, releases, feed.legacyFork);
     if (releases.length < 100) break;
   }
   if (result === undefined) {
@@ -62,7 +68,10 @@ const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(f
 
 export const checkEnvironmentUpdate = createRuntimeCommand(connectionAtomRuntime, {
   label: "nitro:settings:check-environment-update",
-  concurrency: { mode: "singleFlight", key: (version: string) => version },
-  execute: (currentVersion: string) =>
-    findEnvironmentUpdate(currentVersion).pipe(Effect.timeout("20 seconds")),
+  concurrency: {
+    mode: "singleFlight",
+    key: (environment: ExecutionEnvironmentDescriptor) => environment.environmentId,
+  },
+  execute: (environment: ExecutionEnvironmentDescriptor) =>
+    findEnvironmentUpdate(environment).pipe(Effect.timeout("20 seconds")),
 });

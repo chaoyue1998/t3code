@@ -1,5 +1,7 @@
 # Install T3 Code
 
+For the **no-telemetry edition**, use the [fork's GitHub Releases](https://github.com/chaoyue1998/t3code/releases) for desktop, CLI, and mobile packages. The Android APK is signed, and the iOS IPA requires your own signature. The installers and store links below are for upstream builds.
+
 T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
 
 ## Requirements

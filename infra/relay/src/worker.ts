@@ -1,6 +1,5 @@
 import * as Alchemy from "alchemy";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
-import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
 import * as Config from "effect/Config";
@@ -10,7 +9,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 
@@ -439,13 +437,7 @@ export const layer = Api.make(
           layerHostRequestRateLimiter,
           layerAgentActivityPublishRateLimiter,
           layerHookRateLimiter,
-          TELEMETRY_ENABLED
-            ? layerMobileTelemetry
-            : Layer.succeed(MobileTelemetry.MobileTelemetry, {
-                handle: Effect.fn("MobileTelemetry.handleDisabled")(() =>
-                  Effect.succeed(HttpServerResponse.empty({ status: 204 })),
-                ),
-              }),
+          TELEMETRY_ENABLED ? layerMobileTelemetry : MobileTelemetry.layerDisabled,
         ),
       ),
       Layer.provide(layerRuntime),
@@ -548,19 +540,7 @@ export const layer = Api.make(
         Layer.provideMerge(
           Alchemy.Telemetry.layer(Layer.succeed(HttpMiddleware.TracerDisabledWhen)(() => true)),
         ),
-        Layer.provideMerge(
-          TELEMETRY_ENABLED
-            ? Layer.unwrap(
-                Effect.map(RelayObservability, (observability) =>
-                  Axiom.Telemetry({
-                    serviceName: "t3code-relay",
-                    token: observability.workerIngestToken,
-                    traces: observability.traces,
-                  }),
-                ),
-              )
-            : Layer.empty,
-        ),
+        Layer.provideMerge(Observability.layerWorkerTelemetry),
       ),
     ),
   ),
