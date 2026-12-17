@@ -7,7 +7,6 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeReadlinePromises from "node:readline/promises";
 import { patchNativeCli } from "../src/nativeHook.js";
-import { encodeEnvelope } from "../vendor/vite-plus-remote-cache-cloudflare/src/cbor.ts";
 
 const home = NodeOS.homedir();
 const root = NodePath.resolve(import.meta.dirname, "../../..");
@@ -156,13 +155,25 @@ if (
   );
 endpoint = url.href.replace(/\/$/, "");
 const probeKey = NodeCrypto.randomBytes(32);
+// The vendored CBOR codec needs TypeScript transforms unavailable during standalone setup.
+// Encode a two-entry map with the same random 32-byte key in both fields.
+const probeBody = Buffer.concat([
+  Buffer.from([0xa2, 0x63]),
+  Buffer.from("key"),
+  Buffer.from([0x58, probeKey.length]),
+  probeKey,
+  Buffer.from([0x6d]),
+  Buffer.from("secondary_key"),
+  Buffer.from([0x58, probeKey.length]),
+  probeKey,
+]);
 const response = await fetch(`${endpoint}/fetch`, {
   method: "POST",
   headers: {
     Authorization: `Basic ${Buffer.from(`${name}:${token}`).toString("base64")}`,
     "Content-Type": "application/cbor",
   },
-  body: encodeEnvelope({ key: probeKey, secondary_key: probeKey }),
+  body: probeBody,
   signal: AbortSignal.timeout(10_000),
 });
 await response.body?.cancel();
