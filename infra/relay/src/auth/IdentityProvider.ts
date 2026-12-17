@@ -1,4 +1,5 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -45,6 +46,7 @@ const makeClerk = Effect.gen(function* () {
     createClerkClient({
       secretKey: Redacted.value(config.clerkSecretKey),
       publishableKey: config.clerkPublishableKey,
+      telemetry: { disabled: !TELEMETRY_ENABLED },
     });
 
   return IdentityProvider.of({
