@@ -1,3 +1,4 @@
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
@@ -173,7 +174,10 @@ const layerCapabilities = Layer.succeedContext(
       ClientCapabilities.PrimaryEnvironmentAuth,
       ClientCapabilities.PrimaryEnvironmentAuth.of({ bearerToken: Effect.succeedNone }),
     ),
-    Context.add(ClientCapabilities.AnalyticsDevice, { id: Effect.succeedNone }),
+    Context.add(ClientCapabilities.AnalyticsDevice, {
+      enabled: () => TELEMETRY_ENABLED,
+      id: Effect.succeedNone,
+    }),
     Context.add(
       ClientCapabilities.RelayDeviceIdentity,
       ClientCapabilities.RelayDeviceIdentity.of({ deviceId: Effect.succeedNone }),

@@ -20,5 +20,13 @@ test(
       await expect(download).toBeVisible();
       await button.tap();
     }
+
+    await t3.open("/settings/general#privacy");
+    await screen.getByText("Privacy & telemetry", { exact: true }).waitFor();
+    await expect(
+      screen.getByText("This build of T3 Code does not send product usage data."),
+    ).toBeVisible();
+    await screen.getByText("This build of T3 Code does not send product usage data.").tap();
+    await app.screenshot("privacy-settings");
   },
 );

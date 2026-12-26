@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { FORK_RELEASES_PAGE_URL } from "@t3tools/shared/releaseSource";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";

@@ -1,12 +1,13 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import {
   cliReleaseChannelOf,
   cliReleaseFeed,
   cliReleaseIndexPageUrl,
 } from "@t3tools/shared/cliRelease";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 

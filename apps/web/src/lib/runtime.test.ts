@@ -13,19 +13,31 @@ afterEach(() => {
 
 const answers = (...values: Array<boolean | null>) => {
   let call = 0;
-  return () => values[Math.min(call++, values.length - 1)] ?? null;
+  return (): boolean | null => values[Math.min(call++, values.length - 1)] ?? null;
 };
 
 describe("web runtime relay telemetry policy", () => {
   it.each([
     {
       surface: "desktop opt-out",
-      desktopBridge: { getRelayTelemetryEnabled: () => false },
+      desktopBridge: { getRelayTelemetryEnabled: (): boolean => false },
       exports: false,
     },
     {
       surface: "desktop enabled",
-      desktopBridge: { getRelayTelemetryEnabled: () => true },
+      desktopBridge: { getRelayTelemetryEnabled: (): boolean => true },
+      exports: false,
+    },
+    {
+      surface: "desktop enabled while this device's level is still loading",
+      desktopBridge: { getRelayTelemetryEnabled: (): boolean => true },
+      tier: null,
+      exports: false,
+    },
+    {
+      surface: "desktop enabled with this device at Off",
+      desktopBridge: { getRelayTelemetryEnabled: (): boolean => true },
+      tier: "off" as const,
       exports: false,
     },
     {
@@ -63,9 +75,10 @@ describe("web runtime relay telemetry policy", () => {
     // Re-import after setting runtime policy: static initialization creates the exporter layer.
     const { runtime: freshRuntime } = await import("./runtime");
     const { setDelegate } = await import("../observability/clientTracer");
-    if ("server" in surface) {
-      (await import("../cloud/publicConfig")).setServerRelayTelemetry(surface.server);
-    }
+    const publicConfig = await import("../cloud/publicConfig");
+    if ("server" in surface) publicConfig.setServerRelayTelemetry(surface.server);
+    // Relay traces also need this device's own telemetry level.
+    publicConfig.setClientTelemetryTier("tier" in surface ? surface.tier : "minimal");
     const userSpans: Array<string> = [];
 
     try {

@@ -1,3 +1,4 @@
+import { TELEMETRY_ENABLED } from "@t3tools/shared/telemetryPolicy";
 import { ClientCapabilities, PlatformConnectionSource } from "@t3tools/client-runtime/platform";
 import {
   ConnectionBlockedError,
@@ -113,6 +114,7 @@ const layerCapabilities = Layer.effectContext(
         }),
       ),
       Context.add(ClientCapabilities.AnalyticsDevice, {
+        enabled: () => TELEMETRY_ENABLED,
         id: storage.loadOrCreateAnalyticsDeviceId.pipe(Effect.option),
       }),
       Context.add(
